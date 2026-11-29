@@ -263,3 +263,11 @@ class ObsTable:
                 candidate_dest_locs.append(loc)
 
         return candidate_dest_locs
+
+
+    # The following method implements the dynamics of the hypothesis automaton:
+    # given a trace (word), it returns a list of rows containing all the rows reachable by the hyp autom via the given trace
+    def chi_star(self, word: Trace):
+        reachable_rows: List[Row] = []
+        # TO BE IMPLEMENTED
+        return reachable_rows

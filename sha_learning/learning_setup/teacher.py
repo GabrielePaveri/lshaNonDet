@@ -29,6 +29,7 @@ PLOT_DDTW = config['LSHA PARAMETERS']['PLOT_DDTW'] == 'True'
 HT_QUERY = config['LSHA PARAMETERS']['HT_QUERY'] == 'True'
 HT_QUERY_TYPE = config['LSHA PARAMETERS']['HT_QUERY_TYPE']
 EQ_CONDITION = config['LSHA PARAMETERS']['EQ_CONDITION'].lower()
+CEX_VERSION = config['LSHA PARAMETERS']['CEX_VERSION']
 
 
 class Teacher:
@@ -345,6 +346,7 @@ class Teacher:
     # A table is coherent with a new trace tr if for all s \in S such that row(s) w.eq. row(tr)
     # for every event e there exists s' \in S such that row(tr+e) w.eq. row(s') w.eq. row(s+e)
     #############################################
+
     def not_closed(self, table, new_row):
         # Reminder: closedness is based on weak equality
         eq_rows = [row for row in table.get_upper_observations() if
@@ -356,6 +358,20 @@ class Teacher:
         # CS, where all traces start with 'l').
         # A more accurate condition (TBD) should be a combination of the two.
         return len(eq_rows) == 0
+
+
+    def not_closed_restricted(self, table, new_row, prefix):
+        # Reminder: closedness is based on weak equality
+        eq_rows = [row for row in table.get_upper_observations() if
+                   self.eqr_query(new_row, row, strict=False) and row in table.chi_star(prefix)]
+
+        # FIXME: len(eq_rows)==0 does not work when rows have misaligned /bot in the signature
+        # thus missing actual counterexample.
+        # len(diff_rows) > 0 only works if all rows share at least one cell (as in the energy
+        # CS, where all traces start with 'l').
+        # A more accurate condition (TBD) should be a combination of the two.
+        return len(eq_rows) == 0
+
 
     def not_coherent(self, table, S, low_S, new_row, prefix):
         upp_obs = table.get_upper_observations()
@@ -391,6 +407,43 @@ class Teacher:
                             return True, s_word
 
         return False, None
+
+
+    def not_coherent_restricted(self, table, S, low_S, new_row, prefix):
+        upp_obs = table.get_upper_observations()
+
+        for s_i, s_word in enumerate(S):
+            old_row = table.get_upper_observations()[s_i]
+
+            # finds equal rows in S
+            weakly_equal = self.eqr_query(old_row, new_row, strict=False)
+
+            if weakly_equal:
+                for event in self.sul.events:
+                    coherent = False
+                    if s_word + Trace([event]) in S:
+                        old_row_a: Row = table.get_upper_observations()[S.index(s_word + Trace([event]))]
+                    elif s_word + Trace([event]) in low_S:
+                        old_row_a: Row = table.get_lower_observations()[low_S.index(s_word + Trace([event]))]
+                    row_2 = Row([])
+                    for e in table.get_E():
+                        id_model_2 = self.mi_query(prefix + Trace([event]) + e)
+                        id_distr_2 = self.ht_query(prefix + Trace([event]) + e, id_model_2, save=False)
+                        if id_model_2 is None or id_distr_2 is None:
+                            row_2.state.append(State([(None, None)]))
+                        else:
+                            row_2.state.append(State([(id_model_2, id_distr_2)]))
+                    row_2_filled = row_2.state[0].observed()
+                    if row_2_filled:
+                        for index, row in enumerate(upp_obs):
+                            if self.eqr_query(old_row_a, row, strict=False) and self.eqr_query(row_2, row, strict=False):
+                                coherent = True
+                                break
+                        if not coherent:
+                            return True, s_word
+
+        return False, None
+
 
     def get_counterexample(self, table: ObsTable):
         LOGGER.info('Looking for counterexample...')
@@ -429,14 +482,18 @@ class Teacher:
                     # if there are sufficient data to fill the new row
                     if new_row.is_populated():
                         # check non-closedness
-                        not_closed = self.not_closed(table, new_row)
+                        if CEX_VERSION == 'r':
+                            not_closed = self.not_closed_restricted(table, new_row, prefix)
+                        else: not_closed = self.not_closed(table, new_row)
                         if not_closed:
                             # found non-closedness
                             LOGGER.warn("!! MISSED NON-CLOSEDNESS !!")
                             return prefix
                         else:
                             # check non-coherence
-                            not_coherent, s_word = self.not_coherent(table, S, low_S, new_row, prefix)
+                            if CEX_VERSION == 'r':
+                                not_coherent, s_word = self.not_coherent_restricted(table, S, low_S, new_row, prefix)
+                            else: not_coherent, s_word = self.not_coherent(table, S, low_S, new_row, prefix)
                             if not_coherent:
                                 LOGGER.warn("!! MISSED NON-CONSISTENCY ({}) !!".format(s_word))
                                 return prefix

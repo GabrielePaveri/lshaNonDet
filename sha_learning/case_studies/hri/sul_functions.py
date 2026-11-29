@@ -3,6 +3,8 @@ import math
 import os
 from typing import List
 
+from sklearn.metrics.cluster import contingency_matrix
+
 from sha_learning.domain.lshafeatures import FlowCondition
 from sha_learning.domain.sigfeatures import SampledSignal, Timestamp, Event, SignalPoint
 from sha_learning.learning_setup.logger import Logger
@@ -30,7 +32,7 @@ def label_event(events: List[Event], signals: List[SampledSignal], t: Timestamp)
     Repeat for every channel in the system
     '''
     curr_mov = list(filter(lambda x: x.timestamp == t, moving.points))[0]
-    identified_channel = 'start' if curr_mov.value == 1 else 'stop'
+    identified_channel = 'stop' if curr_mov.value == 1 else 'start'
 
     identified_guard = ''
     if (SAMPLE_STRATEGY == 'SIM' and CS_VERSION in [1, 2, 3]) or \
@@ -39,7 +41,7 @@ def label_event(events: List[Event], signals: List[SampledSignal], t: Timestamp)
         curr_posx = list(filter(lambda x: x.timestamp <= t, posX.points))[-1]
         curr_posy = list(filter(lambda x: x.timestamp <= t, posY.points))[-1]
         if SAMPLE_STRATEGY == 'UPPAAL':
-            in_waiting = curr_posx.value >= 2000.0 and curr_posy.value <= 3000.0
+            in_waiting = curr_posx.value >= 2000.0 and curr_posx.value <= 3000.0
         else:
             in_waiting = 16 <= curr_posx.value <= 23.0 and 1.0 <= curr_posy.value <= 10.0
         identified_guard += 'sit' if in_waiting else '!sit'
@@ -50,7 +52,7 @@ def label_event(events: List[Event], signals: List[SampledSignal], t: Timestamp)
         curr_posx = list(filter(lambda x: x.timestamp <= t, posX.points))[-1]
         curr_posy = list(filter(lambda x: x.timestamp <= t, posY.points))[-1]
         if SAMPLE_STRATEGY == 'UPPAAL':
-            in_office = curr_posx.value >= 2000.0 and 1000.0 <= curr_posy.value <= 3000.0
+            in_office = curr_posx.value <= 2000.0 and 1000.0 <= curr_posy.value <= 3000.0
         else:
             in_office = 1.0 <= curr_posx.value <= 11.0 and 1.0 <= curr_posy.value <= 10.0
         identified_guard += 'run' if in_office else '!run'
