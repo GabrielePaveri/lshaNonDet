@@ -62,7 +62,10 @@ if SAMPLE_STRATEGY == 'UPPAAL':
         d_event2 = Event('!sitrun', 'stop', 'd_3')
         u_event3 = Event('!sit!run', 'start', 'u_4')
         d_event3 = Event('!sit!run', 'stop', 'd_4')
-        events = [u_event1, d_event1, u_event2, d_event2, u_event3, d_event3]
+        u_event4 = Event('sitrun', 'start', 'd_1')
+        d_event4 = Event('sitrun', 'stop', 'u_1')
+
+        events = [u_event1, d_event1, u_event2, d_event2, u_event3, d_event3, u_event4, d_event4]
 else:
     if CS_VERSION in [1, 2, 3]:
         u_event1 = Event('sit!run', 'start', 'u_2')
