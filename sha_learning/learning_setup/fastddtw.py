@@ -4,7 +4,6 @@ import matplotlib.pyplot as plt
 import numpy
 import numpy as np
 
-
 ## reference: https://github.com/slaypni/fastdtw
 ## adapted from https://github.com/slaypni/fastdtw/blob/master/fastdtw/fastdtw.__dtw)
 def est_derivatives(sig):
@@ -87,6 +86,101 @@ def fast_ddtw(signal_1, signal_2, K=10):
         i, j = D[i, j][1], D[i, j][2]
     path.reverse()
     return (D[len_d_sig1, len_d_sig2][0], path)
+
+
+def fast_dtw(signal_1, signal_2, K=10):
+    """
+    Compute Dynamic Time Warping distance and alignment path.
+
+    Arguments:
+        signal_1: first time series, array-like of shape (n1,)
+        signal_2: second time series, array-like of shape (n2,)
+        K: Sakoe-Chiba window width
+
+    Returns:
+        distance: total DTW distance
+        path: list of aligned index pairs
+    """
+
+    signal_1 = np.asarray(signal_1, dtype=float)
+    signal_2 = np.asarray(signal_2, dtype=float)
+
+    len_sig1 = len(signal_1)
+    len_sig2 = len(signal_2)
+
+    if len_sig1 == 0 or len_sig2 == 0:
+        raise ValueError(
+            'DTW requires two non-empty signals.'
+        )
+
+    # The window must accommodate the difference in signal lengths.
+    K = max(K, abs(len_sig1 - len_sig2))
+
+    window = generate_window(
+        len_sig1,
+        len_sig2,
+        K
+    )
+
+    # Each entry stores:
+    # (cumulative distance, predecessor_i, predecessor_j)
+    distances = defaultdict(
+        lambda: (float('inf'), None, None)
+    )
+    distances[0, 0] = (0.0, 0, 0)
+
+    for i, j in window:
+        local_distance = abs(
+            signal_1[i - 1] - signal_2[j - 1]
+        )
+
+        distances[i, j] = min(
+            (
+                distances[i - 1, j][0] + local_distance,
+                i - 1,
+                j
+            ),
+            (
+                distances[i, j - 1][0] + local_distance,
+                i,
+                j - 1
+            ),
+            (
+                distances[i - 1, j - 1][0] + local_distance,
+                i - 1,
+                j - 1
+            ),
+            key=lambda candidate: candidate[0]
+        )
+
+    final_distance = distances[len_sig1, len_sig2][0]
+
+    if not np.isfinite(final_distance):
+        raise RuntimeError(
+            'No valid DTW path was found. '
+            'The selected window may be too narrow.'
+        )
+
+    # Reconstruct the alignment path.
+    path = []
+    i, j = len_sig1, len_sig2
+
+    while not (i == 0 and j == 0):
+        path.append((i - 1, j - 1))
+
+        predecessor_i = distances[i, j][1]
+        predecessor_j = distances[i, j][2]
+
+        if predecessor_i is None or predecessor_j is None:
+            raise RuntimeError(
+                'Unable to reconstruct the DTW path.'
+            )
+
+        i, j = predecessor_i, predecessor_j
+
+    path.reverse()
+
+    return final_distance, path
 
 
 def plot_raw_signals(signal_1, signal_2, title='raw_signals'):

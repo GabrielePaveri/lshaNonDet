@@ -10,7 +10,7 @@ from sha_learning.domain.lshafeatures import TimedTrace, FlowCondition, ProbDist
 from sha_learning.domain.obstable import ObsTable, Row, State
 from sha_learning.domain.sigfeatures import SampledSignal, Timestamp
 from sha_learning.domain.sulfeatures import SystemUnderLearning
-from sha_learning.learning_setup.fastddtw import fast_ddtw, plot_aligned_signals
+from sha_learning.learning_setup.fastddtw import fast_ddtw, fast_dtw, plot_aligned_signals
 from sha_learning.learning_setup.logger import Logger
 from sha_learning.learning_setup.trace_gen import TraceGenerator
 
@@ -83,26 +83,44 @@ class Teacher:
 
                 fits = []
                 for segment in segments:
-                    if len(segment) < 3:
-                        continue
+                    #Useless check since now getSegments only returns segments of length at least 3
+                    # if len(segment) < 3:
+                    #    continue
                     interval = [pt.timestamp for pt in segment]
+
                     # observed values and (approximate) derivative
                     real_behavior = [pt.value for pt in segment]
-                    min_distance = 10000
+                    #min_distance = 10000
+                    min_distance = float('inf')
+                    min_dtw_distance = float('inf')
                     best_fit = None
 
                     # for each model from the given input set
                     for flow in self.flows[0]:
                         ideal_model = flow.f(interval, segment[0].value)
-                        # applies DDTW
+
+                        # apply DDTW
                         res = fast_ddtw(real_behavior, ideal_model)
+                        ddtw_distance = res[0]
 
                         if PLOT_DDTW:
                             plot_aligned_signals(real_behavior, ideal_model, res[1])
 
-                        if res[0] < min_distance:
-                            min_distance = res[0]
+                        if ddtw_distance < min_distance:
+                            # apply DTW
+                            min_distance = ddtw_distance
+                            dtw_res = fast_dtw(real_behavior, ideal_model)
+                            min_dtw_distance = dtw_res[0]
                             best_fit = flow
+
+                        # Equal DDTW distance: use DTW as tie-breaker.
+                        elif ddtw_distance == min_distance:
+                            dtw_res = fast_dtw(real_behavior, ideal_model)
+                            dtw_distance = dtw_res[0]
+                            if dtw_distance < min_dtw_distance:
+                                min_dtw_distance = dtw_distance
+                                best_fit = flow
+
                     else:
                         fits.append(best_fit)
 
@@ -162,11 +180,20 @@ class Teacher:
 
     def ht_d_query(self, word: Trace, flow: FlowCondition, save=True):
         segments = self.sul.get_segments(word)
-        if len(segments) > 0:
+
+        # at least n_min segments are required for the query to be accurate
+        n_min = int(config['LSHA PARAMETERS']['N_min'])
+        if len(segments) >= n_min:
+        # if len(segments) > 0:
             eligible_distributions = self.sul.vars[0].get_distr_for_flow(flow.f_id)
 
-            metrics = [self.sul.get_ht_params(segment, flow) for segment in segments if segment]
+            metrics = [self.sul.get_ht_params(segment, flow) for segment in segments]
+            # I removed the check "if segment",
+            # because segments are non-empty (length at least 3)
+
             metrics = [met for met in metrics if met is not None]
+            if not metrics:
+                return None
             unique_metrics = list(set(metrics))
             if len(unique_metrics) > 1:
                 LOGGER.error('INCONSISTENT PHYSICAL BEHAVIOR')
@@ -193,16 +220,24 @@ class Teacher:
             else:
                 self.to_hist(metrics, best_fit.d_id, update=True)
                 return best_fit
+        else:
+            return None
 
     def ht_s_query(self, word: Trace, flow: FlowCondition, save=True):
         segments = self.sul.get_segments(word)
-        if len(segments) > 0:
+
+        # at least n_min segments are required for the query to be accurate
+        n_min = int(config['LSHA PARAMETERS']['N_min'])
+        if len(segments) >= n_min:
+        # if len(segments) > 0:
             # distr associated with selected flow
             eligible_distributions = self.sul.vars[0].get_distr_for_flow(flow.f_id)
 
             # randomly distributed metrics for each segment
             metrics = [self.sul.get_ht_params(segment, flow) for segment in segments]
             metrics = [met for met in metrics if met is not None]
+            if not metrics:
+                return None
             avg_metrics = sum(metrics) / len(metrics)
 
             min_dist, best_fit = 1000, None
@@ -248,6 +283,8 @@ class Teacher:
                     self.add_distribution(new_distr, flow)
                     self.to_hist(metrics, new_distr.d_id)
                 return new_distr
+        else:
+            return None
 
     #############################################
     # ROW EQUALITY QUERY:

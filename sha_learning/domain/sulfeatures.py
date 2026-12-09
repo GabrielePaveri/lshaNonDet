@@ -111,9 +111,14 @@ class SystemUnderLearning:
             if len(segment) == 0 and CS == 'WEAK_EQ_FAIL':
                 value = [pt.value for pt in main_sig.points if pt.timestamp.to_secs() < start_timestamp][-1]
                 pt = SignalPoint(start_timestamp, value)
-                segment = [pt, pt]
+                segment = [pt, pt, pt]
 
-            segments.append(segment)
+
+            # mi queries only process segments of length at least 3,
+            # so it wouldn't make sense to let getSegments return shorter segments
+            if len(segment) > 2:
+                segments.append(segment)
+
         else:
             return segments
 

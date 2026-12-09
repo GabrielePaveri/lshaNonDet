@@ -236,7 +236,6 @@ class Learner:
         step0 = True  # work around to implement a do-while structure
 
         self.fill_table()
-
         self.TEACHER.ref_query(self.obs_table)
         self.fill_table()
 
@@ -248,6 +247,8 @@ class Learner:
             if counterexample is not None:
                 LOGGER.warn('FOUND COUNTEREXAMPLE: {}'.format(counterexample))
                 self.add_counterexample(counterexample)
+                self.fill_table()
+                self.TEACHER.ref_query(self.obs_table)
                 self.fill_table()
 
             if debug_print:
@@ -267,6 +268,7 @@ class Learner:
                     self.obs_table.print(filter_empty)
 
                 # Check if obs. table is consistent
+                consistency_check, discriminating_symbol = self.is_consistent()
                 if not consistency_check:
                     LOGGER.warn('!!TABLE IS NOT CONSISTENT!!')
                     # If not, make consistent
@@ -278,8 +280,8 @@ class Learner:
                 closedness_check = self.is_closed()
                 consistency_check, discriminating_symbol = self.is_consistent()
 
-            self.TEACHER.ref_query(self.obs_table)
-            self.fill_table()
+            # self.TEACHER.ref_query(self.obs_table)
+            # self.fill_table()
             if debug_print:
                 LOGGER.warn('OBSERVATION TABLE')
                 self.obs_table.print(filter_empty)
