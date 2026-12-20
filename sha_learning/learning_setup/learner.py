@@ -235,7 +235,7 @@ class Learner:
         # Fill Observation Table with Answers to Queries (from TEACHER)
         step0 = True  # work around to implement a do-while structure
 
-        self.fill_table()
+        self.fill_table() #TODO: valutare se togliere questa fill
         self.TEACHER.ref_query(self.obs_table)
         self.fill_table()
 
@@ -247,7 +247,7 @@ class Learner:
             if counterexample is not None:
                 LOGGER.warn('FOUND COUNTEREXAMPLE: {}'.format(counterexample))
                 self.add_counterexample(counterexample)
-                self.fill_table()
+                # self.fill_table()
                 self.TEACHER.ref_query(self.obs_table)
                 self.fill_table()
 
@@ -263,6 +263,7 @@ class Learner:
                     LOGGER.warn('!!TABLE IS NOT CLOSED!!')
                     # If not, make closed
                     self.make_closed()
+                    self.TEACHER.ref_query(self.obs_table)
                     self.fill_table()
                     LOGGER.info('CLOSED OBSERVATION TABLE')
                     self.obs_table.print(filter_empty)
@@ -273,6 +274,7 @@ class Learner:
                     LOGGER.warn('!!TABLE IS NOT CONSISTENT!!')
                     # If not, make consistent
                     self.make_consistent(discriminating_symbol)
+                    self.TEACHER.ref_query(self.obs_table)
                     self.fill_table()
                     LOGGER.info('CONSISTENT OBSERVATION TABLE')
                     self.obs_table.print(filter_empty)

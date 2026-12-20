@@ -184,7 +184,7 @@ class Teacher:
         # at least n_min segments are required for the query to be accurate
         n_min = int(config['LSHA PARAMETERS']['N_min'])
         if len(segments) >= n_min:
-        # if len(segments) > 0:
+        #if len(segments) > 0:
             eligible_distributions = self.sul.vars[0].get_distr_for_flow(flow.f_id)
 
             metrics = [self.sul.get_ht_params(segment, flow) for segment in segments]
@@ -229,7 +229,7 @@ class Teacher:
         # at least n_min segments are required for the query to be accurate
         n_min = int(config['LSHA PARAMETERS']['N_min'])
         if len(segments) >= n_min:
-        # if len(segments) > 0:
+        #if len(segments) > 0:
             # distr associated with selected flow
             eligible_distributions = self.sul.vars[0].get_distr_for_flow(flow.f_id)
 
@@ -332,8 +332,7 @@ class Teacher:
         lS = table.get_low_S()
         low_obs: List[Row] = table.get_lower_observations()
 
-        # find all words which are ambiguous
-        # (equivalent to multiple rows)
+        # find all words which are ambiguous (i.e. traces with less than n_min segments)
         amb_words: List[Trace] = []
         for i, row in tqdm(enumerate(upp_obs + low_obs)):
             # if there are not enough observations of a word,
@@ -343,35 +342,15 @@ class Teacher:
                 if len(self.sul.get_segments(s + e)) < n_resample:
                     amb_words.append(s + e)
 
-            if not row.is_populated():
-                continue
-
-            # find equivalent rows
-            eq_rows: List[Row] = []
-            for (j, row_2) in enumerate(upp_obs):
-                if row_2.is_populated() and i != j and self.eqr_query(row, row_2):
-                    eq_rows.append(row_2)
-            if len(set(eq_rows)) > 1:
-                amb_words.append(s)
-
-        # sample new traces only for ambiguous words which
-        # are not prefixes of another ambiguous word
-        uq = amb_words
-        # for i, w in tqdm(enumerate(amb_words)):
-        #     suffixes = [w2 for w2 in amb_words if w2 != w and w2.startswith(w)]
-        #     if len(suffixes) == 0:
-        #         uq.append(w)
-
-        for word in tqdm(uq, total=len(uq)):
+        for word in tqdm(amb_words, total=len(amb_words)):
             LOGGER.info('Requesting new traces for {}'.format(str(word)))
-            for e in table.get_E():
-                self.TG.set_word(word + e)
-                path = self.TG.get_traces(n_resample)
-                if path is not None:
-                    for sim in path:
-                        self.sul.process_data(sim)
-                else:
-                    LOGGER.debug('!! An error occurred while generating traces !!')
+            self.TG.set_word(word)
+            path = self.TG.get_traces(n_resample)
+            if path is not None:
+                for sim in path:
+                    self.sul.process_data(sim)
+            else:
+                LOGGER.debug('!! An error occurred while generating traces !!')
 
     #############################################
     # COUNTEREXAMPLE QUERY:
